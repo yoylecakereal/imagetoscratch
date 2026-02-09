@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Image to Scratch</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 30px; background: #0fbd8c; color: white; text-align: center; }
+        .card { background: #222; padding: 25px; border-radius: 15px; max-width: 500px; margin: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        #preview { border: 4px solid #fff; margin-top: 15px; image-rendering: pixelated; background-image: 
+            linear-gradient(45deg, #333 25%, transparent 25%), linear-gradient(-45deg, #333 25%, transparent 25%),
+            linear-gradient(45deg, transparent 75%, #333 75%), linear-gradient(-45deg, transparent 75%, #333 75%);
+            background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px; }
+        input[type="range"] { width: 80%; }
+        button { background: #ffab19; color: white; border: none; padding: 12px 30px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1.1em; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Image to Scratch</h2>
+        <p>Exporting: H, S, V, A (each 0.0 to 1.0)</p>
+        
+        <input type="file" id="imageInput" accept="image/png, image/jpeg">
+        <br><br>
+        <input type="range" id="resSlider" min="10" max="150" value="50">
+        <p>Res: <span id="resVal">50</span>x<span id="resVal2">50</span></p>
+
+        <canvas id="preview"></canvas>
+        <br><br>
+        <button id="convertBtn" disabled>Download img.txt</button>
+    </div>
+
+    <script>
+        const imageInput = document.getElementById('imageInput');
+        const convertBtn = document.getElementById('convertBtn');
+        const resSlider = document.getElementById('resSlider');
+        const resVal = document.getElementById('resVal');
+        const canvas = document.getElementById('preview');
+        const ctx = canvas.getContext('2d');
+
+        function rgbToHsv(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            let h, s, v = max;
+            const d = max - min;
+            s = max === 0 ? 0 : d / max;
+            if (max === min) h = 0;
+            else {
+                switch (max) {
+                    case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                    case g: h = (b - r) / d + 2; break;
+                    case b: h = (r - g) / d + 4; break;
+                }
+                h /= 6;
+            }
+            return [h.toFixed(3), s.toFixed(3), v.toFixed(3)];
+        }
+
+        imageInput.onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    window.loadedImg = img;
+                    draw();
+                    convertBtn.disabled = false;
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        };
+
+        function draw() {
+            const size = resSlider.value;
+            resVal.textContent = size;
+            resVal2.textContent = size;
+            canvas.width = size; canvas.height = size;
+            if (window.loadedImg) ctx.drawImage(window.loadedImg, 0, 0, size, size);
+        }
+
+        resSlider.oninput = draw;
+
+        convertBtn.onclick = () => {
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let out = "";
+            for (let i = 0; i < data.length; i += 4) {
+                const hsv = rgbToHsv(data[i], data[i+1], data[i+2]);
+                const alpha = (data[i+3] / 255).toFixed(3);
+                out += `${hsv[0]}\n${hsv[1]}\n${hsv[2]}\n${alpha}\n`;
+            }
+            const blob = new Blob([out.trim()], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'img.txt';
+            a.click();
+        };
+    </script>
+</body>
+</html>
